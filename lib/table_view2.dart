@@ -23,6 +23,7 @@ class TableView2 extends StatefulWidget {
     this.onSelectAll,
     required this.dataRowHeight,
     required this.headingRowHeight,
+    this.groupHeadingRowHeight,
     required this.listViewConfig,
     required this.onConfigUpdated,
     this.onFilter,
@@ -50,7 +51,15 @@ class TableView2 extends StatefulWidget {
   final List<DataRowTableView> rows;
   final ValueSetter<bool?>? onSelectAll;
   final double dataRowHeight;
+
+  /// Height of each header row (sub-headers when [fixedRowCount] > 1).
   final double headingRowHeight;
+
+  /// Height of the top merged group header row (row 0), e.g. "PRODUCTION
+  /// INFORMATION". When null, uses [headingRowHeight]. Only applies when
+  /// [fixedRowCount] > 1.
+  final double? groupHeadingRowHeight;
+
   final ListViewConfigModel listViewConfig;
   final Function(TableColumnConfig) onConfigUpdated;
   final void Function(TableColumnConfig)? onFilter;
@@ -166,6 +175,26 @@ class _TableView2State extends State<TableView2> {
     return _localDataRowHeights[dataRowIndex] ?? widget.dataRowHeight;
   }
 
+  /// Header row 0 can use [groupHeadingRowHeight]; other header rows use
+  /// [headingRowHeight].
+  double _headingRowHeightAt(int rowIndex) {
+    if (rowIndex == 0 &&
+        widget.fixedRowCount > 1 &&
+        widget.groupHeadingRowHeight != null) {
+      return widget.groupHeadingRowHeight!;
+    }
+    return widget.headingRowHeight;
+  }
+
+  double get _totalHeaderHeight {
+    if (widget.fixedRowCount <= 0) return 0;
+    var height = 0.0;
+    for (var i = 0; i < widget.fixedRowCount; i++) {
+      height += _headingRowHeightAt(i);
+    }
+    return height;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -184,6 +213,8 @@ class _TableView2State extends State<TableView2> {
     if (oldWidget.listViewConfig != widget.listViewConfig ||
         oldWidget.tableHeaderColor != widget.tableHeaderColor ||
         oldWidget.fixedRowCount != widget.fixedRowCount ||
+        oldWidget.headingRowHeight != widget.headingRowHeight ||
+        oldWidget.groupHeadingRowHeight != widget.groupHeadingRowHeight ||
         oldWidget.headingTextStyle != widget.headingTextStyle) {
       _headerMergeCache.clear();
       _checkboxHeaderCell = null;
@@ -270,7 +301,7 @@ class _TableView2State extends State<TableView2> {
             _getTotalColumnsCount() +
             (widget.listViewConfig.isHaveCheckBox ? 1 : 0);
         final rowCount = widget.fixedRowCount + widget.rows.length;
-        final headerHeight = widget.headingRowHeight * widget.fixedRowCount;
+        final headerHeight = _totalHeaderHeight;
         final pinnedWidth = _pinnedColumnsWidth();
         final horizontalScrollbarLeft = math.min(
           pinnedWidth,
@@ -332,7 +363,7 @@ class _TableView2State extends State<TableView2> {
                   rowBuilder: (int index) => TableSpan(
                     extent: FixedTableSpanExtent(
                       index < widget.fixedRowCount
-                          ? widget.headingRowHeight
+                          ? _headingRowHeightAt(index)
                           : _effectiveDataRowHeightAt(
                               index - widget.fixedRowCount,
                             ),
@@ -724,7 +755,7 @@ class _TableView2State extends State<TableView2> {
   }
 
   int _dataRowIndexFromLocalDy(double localDy) {
-    final headerHeight = widget.headingRowHeight * widget.fixedRowCount;
+    final headerHeight = _totalHeaderHeight;
     if (localDy < headerHeight) return -1;
     final scrollOffset = _verticalScrollController.hasClients
         ? _verticalScrollController.offset
@@ -1125,10 +1156,8 @@ class _TableView2State extends State<TableView2> {
       final isGrouped = adjusted >= 0 && _isGroupedColumn(adjusted);
 
       // Grouped sub-header sits on row 1; ungrouped header merges all header rows.
-      final top = isGrouped ? widget.headingRowHeight : 0.0;
-      final height = isGrouped
-          ? widget.headingRowHeight
-          : widget.headingRowHeight * widget.fixedRowCount;
+      final top = isGrouped ? _headingRowHeightAt(0) : 0.0;
+      final height = isGrouped ? _headingRowHeightAt(1) : _totalHeaderHeight;
       final resizeEdge = resizeColumn != null
           ? widget.resizeHandleWidth / 2
           : 0.0;
