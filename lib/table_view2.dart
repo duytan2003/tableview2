@@ -157,13 +157,17 @@ class _TableView2State extends State<TableView2> {
   TableViewCell? _checkboxHeaderCell;
   bool? _checkboxHeaderAllSelected;
   String? _resizingColumnKey;
-  double _resizeStartWidth = 0;
+  TableColumnConfig? _resizingColumnConfig;
   bool _isResizingRowHeight = false;
   int? _resizingDataRowIndex;
   double? _lastHoverLocalDy;
 
   /// Session-only per-row heights, keyed by data row index.
   final Map<int, double> _localDataRowHeights = {};
+
+  /// Widths while dragging a column. Committed via [onConfigUpdated] on drag end
+  /// so parent setState is not called on every pointer move.
+  final Map<String, double> _localColumnWidths = {};
 
   /// Latest table viewport width (from LayoutBuilder).
   double _viewportWidth = 0;
@@ -210,6 +214,12 @@ class _TableView2State extends State<TableView2> {
   @override
   void didUpdateWidget(covariant TableView2 oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.listViewConfig != widget.listViewConfig) {
+      // Parent committed new widths — drop local drag overrides.
+      if (_resizingColumnKey == null) {
+        _localColumnWidths.clear();
+      }
+    }
     if (oldWidget.listViewConfig != widget.listViewConfig ||
         oldWidget.tableHeaderColor != widget.tableHeaderColor ||
         oldWidget.fixedRowCount != widget.fixedRowCount ||
@@ -949,17 +959,16 @@ class _TableView2State extends State<TableView2> {
 
   void _onColumnResizeStart(TableColumnConfig columnConfig) {
     _resizingColumnKey = columnConfig.key;
-    _resizeStartWidth = columnConfig.width;
+    _resizingColumnConfig = columnConfig;
   }
 
   void _onColumnResizeUpdate(
     TableColumnConfig columnConfig,
     DragUpdateDetails details,
   ) {
-    final currentColumn = _columnList
-        .where((col) => col.key == columnConfig.key)
-        .firstOrNull;
-    final currentWidth = currentColumn?.width ?? _resizeStartWidth;
+    if (_resizingColumnKey != columnConfig.key) return;
+    final currentWidth =
+        _localColumnWidths[columnConfig.key] ?? columnConfig.width;
     var targetWidth = (currentWidth + details.delta.dx).clamp(
       columnConfig.minWidth,
       columnConfig.maxWidth,
@@ -984,14 +993,23 @@ class _TableView2State extends State<TableView2> {
       targetWidth = targetWidth.clamp(columnConfig.minWidth, maxAllowed);
     }
 
-    final updatedConfig = columnConfig.copyWith(width: targetWidth);
-    widget.onConfigUpdated(updatedConfig);
+    if ((_localColumnWidths[columnConfig.key] ?? currentWidth) == targetWidth) {
+      return;
+    }
+    // Local setState only — do not call onConfigUpdated until drag end.
+    setState(() {
+      _localColumnWidths[columnConfig.key] = targetWidth;
+    });
   }
 
   void _onColumnResizeEnd() {
-    if (_resizingColumnKey == null) return;
+    final key = _resizingColumnKey;
+    final config = _resizingColumnConfig;
+    final width = key != null ? _localColumnWidths[key] : null;
     _resizingColumnKey = null;
-    _resizeStartWidth = 0;
+    _resizingColumnConfig = null;
+    if (key == null || config == null || width == null) return;
+    widget.onConfigUpdated(config.copyWith(width: width));
   }
 
   // Tính tổng số cột đang hiển thị (isShow == true)
@@ -1103,7 +1121,7 @@ class _TableView2State extends State<TableView2> {
         columnConfig.maxWidth,
       );
     }
-    return columnConfig.width;
+    return _localColumnWidths[columnConfig.key] ?? columnConfig.width;
   }
 
   double _getColumnWidth(int actualColumnIndex) {
