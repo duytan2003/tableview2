@@ -33,6 +33,7 @@ dependencies:
   tableview2:
     path: ../
   cupertino_icons: ^1.0.8
+  material_ui: ^1.12.0
 
 dev_dependencies:
   flutter_test:

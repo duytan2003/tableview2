@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tableview2/tableview2.dart';
 
 void main() {
@@ -16,6 +16,11 @@ class TableView2ExampleApp extends StatelessWidget {
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue),
         useMaterial3: true,
       ),
+      // Bridge until deps like two_dimensional_scrollables / flutter_svg migrate.
+      // ignore: deprecated_member_use
+      builder: (context, child) =>
+          // ignore: deprecated_member_use
+          MaterialUiCompatibilityBridge(child: child!),
       home: const TableView2DemoPage(),
     );
   }
@@ -855,7 +860,7 @@ class _TableView2DemoPageState extends State<TableView2DemoPage> {
                   });
                 },
                 onSelectAll: _onSelectAll,
-                tableHeaderColor: Color(0xFFE9E9E9),
+                tableHeaderColor: const Color(0xFFE9E9E9),
                 onFilter: _onFilter,
                 hoveredIndexNotifier: _hoveredIndexNotifier,
                 emptyMessage: 'Không có nhân viên nào',
