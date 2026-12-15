@@ -62,6 +62,43 @@ class _TableView2DemoPageState extends State<TableView2DemoPage> {
   final ValueNotifier<int> _hoveredIndexNotifier = ValueNotifier<int>(-1);
 
   bool _showEmptyState = false;
+  Color _tableHeaderColor = const Color(0xFFE9E9E9);
+  Color _headingTextColor = const Color(0xFF334155);
+  Color _headerCheckboxColor = Colors.blueAccent;
+  Color _headerCheckboxBorderColor = Colors.grey;
+  Color _checkboxBorderColor = Colors.red;
+  double _headerCheckboxBorderWidth = 1.5;
+
+  static const _headerColorOptions = <Color>[
+    Color(0xFFE9E9E9),
+    Color(0xFFDCEBFF),
+    Color(0xFFE8F5E9),
+    Color(0xFFFFF3E0),
+    Color(0xFF1565C0),
+    Color(0xFF334155),
+  ];
+
+  static const _headingTextColorOptions = <Color>[
+    Color(0xFF334155),
+    Colors.white,
+    Colors.black87,
+    Color(0xFF1565C0),
+  ];
+
+  static const _checkboxColorOptions = <Color>[
+    Colors.blueAccent,
+    Colors.teal,
+    Colors.deepPurple,
+    Colors.orange,
+    Colors.redAccent,
+  ];
+
+  static const _checkboxBorderOptions = <Color>[
+    Colors.grey,
+    Colors.blueGrey,
+    Colors.black54,
+    Colors.brown,
+  ];
 
   @override
   void initState() {
@@ -835,10 +872,81 @@ class _TableView2DemoPageState extends State<TableView2DemoPage> {
             ),
             const SizedBox(height: 8),
             Text(
-              'Cuộn ngang/dọc, ghim cột trái, sắp xếp, chọn nhiều dòng',
+              'Đổi màu nền header, chữ header, viền checkbox bên dưới.',
               style: Theme.of(
                 context,
               ).textTheme.bodyMedium?.copyWith(color: Colors.grey.shade700),
+            ),
+            const SizedBox(height: 12),
+            _ColorPickerRow(
+              label: 'Màu header',
+              selected: _tableHeaderColor,
+              options: _headerColorOptions,
+              onSelected: (color) => setState(() {
+                _tableHeaderColor = color;
+                // Keep header text readable when switching light/dark headers.
+                _headingTextColor = color.computeLuminance() > 0.55
+                    ? const Color(0xFF334155)
+                    : Colors.white;
+                _headerCheckboxBorderColor = color.computeLuminance() > 0.55
+                    ? Colors.grey
+                    : Colors.white70;
+              }),
+            ),
+            const SizedBox(height: 8),
+            _ColorPickerRow(
+              label: 'Màu chữ header',
+              selected: _headingTextColor,
+              options: _headingTextColorOptions,
+              onSelected: (color) => setState(() => _headingTextColor = color),
+            ),
+            const SizedBox(height: 8),
+            _ColorPickerRow(
+              label: 'Checkbox fill',
+              selected: _headerCheckboxColor,
+              options: _checkboxColorOptions,
+              onSelected: (color) =>
+                  setState(() => _headerCheckboxColor = color),
+            ),
+            const SizedBox(height: 8),
+            _ColorPickerRow(
+              label: 'Màu viền checkbox',
+              selected: _headerCheckboxBorderColor,
+              options: _checkboxBorderOptions,
+              onSelected: (color) =>
+                  setState(() => _headerCheckboxBorderColor = color),
+            ),
+            const SizedBox(height: 8),
+            _ColorPickerRow(
+              label: 'Màu viền hàng',
+              selected: _checkboxBorderColor,
+              options: _checkboxBorderOptions,
+              onSelected: (color) =>
+                  setState(() => _checkboxBorderColor = color),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                SizedBox(
+                  width: 130,
+                  child: Text(
+                    'Border width',
+                    style: Theme.of(context).textTheme.labelLarge,
+                  ),
+                ),
+                ...[1.0, 1.5, 2.0, 2.5].map((width) {
+                  final selected = width == _headerCheckboxBorderWidth;
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      label: Text(width.toStringAsFixed(1)),
+                      selected: selected,
+                      onSelected: (_) =>
+                          setState(() => _headerCheckboxBorderWidth = width),
+                    ),
+                  );
+                }),
+              ],
             ),
             const SizedBox(height: 16),
             Expanded(
@@ -860,7 +968,16 @@ class _TableView2DemoPageState extends State<TableView2DemoPage> {
                   });
                 },
                 onSelectAll: _onSelectAll,
-                tableHeaderColor: const Color(0xFFE9E9E9),
+                tableHeaderColor: _tableHeaderColor,
+                headingTextStyle: TextStyle(
+                  color: _headingTextColor,
+                  fontWeight: FontWeight.w600,
+                ),
+                sortIconColor: _headingTextColor,
+                headerCheckboxColor: _headerCheckboxColor,
+                headerCheckboxBorderColor: _headerCheckboxBorderColor,
+                headerCheckboxBorderWidth: _headerCheckboxBorderWidth,
+                checkboxBorderColor: _checkboxBorderColor,
                 onFilter: _onFilter,
                 hoveredIndexNotifier: _hoveredIndexNotifier,
                 emptyMessage: 'Không có nhân viên nào',
@@ -869,6 +986,54 @@ class _TableView2DemoPageState extends State<TableView2DemoPage> {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _ColorPickerRow extends StatelessWidget {
+  const _ColorPickerRow({
+    required this.label,
+    required this.selected,
+    required this.options,
+    required this.onSelected,
+  });
+
+  final String label;
+  final Color selected;
+  final List<Color> options;
+  final ValueChanged<Color> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        SizedBox(
+          width: 130,
+          child: Text(label, style: Theme.of(context).textTheme.labelLarge),
+        ),
+        ...options.map((color) {
+          final isSelected = color == selected;
+          return Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: InkWell(
+              onTap: () => onSelected(color),
+              borderRadius: BorderRadius.circular(16),
+              child: Container(
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(
+                  color: color,
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: isSelected ? Colors.black87 : Colors.black12,
+                    width: isSelected ? 2.5 : 1,
+                  ),
+                ),
+              ),
+            ),
+          );
+        }),
+      ],
     );
   }
 }
