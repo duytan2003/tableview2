@@ -48,6 +48,7 @@ class TableView2 extends StatefulWidget {
     this.headerCheckboxBorderWidth = 1.5,
     this.checkboxBorderColor = Colors.grey,
     this.checkboxBorderWidth = 1.0,
+    this.checkboxScale = 1.0,
   });
   final Widget? empty;
   final String? emptyMessage;
@@ -100,6 +101,9 @@ class TableView2 extends StatefulWidget {
 
   /// Border width of data-row checkboxes.
   final double checkboxBorderWidth;
+
+  /// Scale factor for header and data-row checkboxes (1.0 = default size).
+  final double checkboxScale;
 
   @override
   State<TableView2> createState() => _TableView2State();
@@ -249,7 +253,8 @@ class _TableView2State extends State<TableView2> {
         oldWidget.headerCheckboxBorderWidth !=
             widget.headerCheckboxBorderWidth ||
         oldWidget.checkboxBorderColor != widget.checkboxBorderColor ||
-        oldWidget.checkboxBorderWidth != widget.checkboxBorderWidth) {
+        oldWidget.checkboxBorderWidth != widget.checkboxBorderWidth ||
+        oldWidget.checkboxScale != widget.checkboxScale) {
       _headerMergeCache.clear();
       _checkboxHeaderCell = null;
       _checkboxHeaderAllSelected = null;
@@ -673,38 +678,41 @@ class _TableView2State extends State<TableView2> {
         color: widget.tableHeaderColor,
         alignment: Alignment.center,
         padding: const EdgeInsets.all(8),
-        child: CheckboxTheme(
-          data: TableView2.headingCheckboxThemeTwoDimensional(
-            context,
-            allSelected ?? false,
-            checkboxColor: widget.headerCheckboxColor,
-            borderColor: widget.headerCheckboxBorderColor,
-            borderWidth: widget.headerCheckboxBorderWidth,
-          ),
-          child: Checkbox(
-            value: allSelected,
-            tristate: true,
-            side: WidgetStateBorderSide.resolveWith((states) {
-              if (states.contains(WidgetState.selected) &&
-                  (allSelected ?? false)) {
-                return BorderSide.none;
-              }
-              return BorderSide(
-                color: widget.headerCheckboxBorderColor,
-                width: widget.headerCheckboxBorderWidth,
-              );
-            }),
-            fillColor: WidgetStateProperty.resolveWith((states) {
-              if (states.contains(WidgetState.selected)) {
-                return (allSelected ?? false)
-                    ? widget.headerCheckboxColor
-                    : Colors.transparent;
-              }
-              return Colors.transparent;
-            }),
-            onChanged: (value) {
-              widget.onSelectAll?.call(value ?? false);
-            },
+        child: Transform.scale(
+          scale: widget.checkboxScale,
+          child: CheckboxTheme(
+            data: TableView2.headingCheckboxThemeTwoDimensional(
+              context,
+              allSelected ?? false,
+              checkboxColor: widget.headerCheckboxColor,
+              borderColor: widget.headerCheckboxBorderColor,
+              borderWidth: widget.headerCheckboxBorderWidth,
+            ),
+            child: Checkbox(
+              value: allSelected,
+              tristate: true,
+              side: WidgetStateBorderSide.resolveWith((states) {
+                if (states.contains(WidgetState.selected) &&
+                    (allSelected ?? false)) {
+                  return BorderSide.none;
+                }
+                return BorderSide(
+                  color: widget.headerCheckboxBorderColor,
+                  width: widget.headerCheckboxBorderWidth,
+                );
+              }),
+              fillColor: WidgetStateProperty.resolveWith((states) {
+                if (states.contains(WidgetState.selected)) {
+                  return (allSelected ?? false)
+                      ? widget.headerCheckboxColor
+                      : Colors.transparent;
+                }
+                return Colors.transparent;
+              }),
+              onChanged: (value) {
+                widget.onSelectAll?.call(value ?? false);
+              },
+            ),
           ),
         ),
       ),
@@ -724,52 +732,57 @@ class _TableView2State extends State<TableView2> {
           color: Colors.white,
           alignment: Alignment.center,
           padding: const EdgeInsets.all(8),
-          child: CheckboxTheme(
-            data: row.enableCheckbox
-                ? TableView2.checkboxTheme(
-                    context,
-                    borderColor: widget.checkboxBorderColor,
-                    borderWidth: widget.checkboxBorderWidth,
-                  )
-                : TableView2.checkboxTheme(
-                    context,
-                    borderColor: widget.checkboxBorderColor,
-                    borderWidth: widget.checkboxBorderWidth,
-                  ).copyWith(
-                    fillColor: WidgetStateProperty.resolveWith<Color>((states) {
-                      if (states.contains(WidgetState.selected)) {
-                        return Colors.grey;
-                      }
-                      return Colors.transparent;
-                    }),
-                    checkColor: const WidgetStatePropertyAll(Colors.white),
-                    side: WidgetStateBorderSide.resolveWith((states) {
-                      return BorderSide(
-                        color: widget.checkboxBorderColor,
-                        width: widget.checkboxBorderWidth,
-                      );
-                    }),
-                  ),
-            child: Checkbox(
-              value: row.enableCheckbox ? row.isChecked : true,
-              side: WidgetStateBorderSide.resolveWith((states) {
-                if (states.contains(WidgetState.selected) &&
-                    row.enableCheckbox) {
+          child: Transform.scale(
+            scale: widget.checkboxScale,
+            child: CheckboxTheme(
+              data: row.enableCheckbox
+                  ? TableView2.checkboxTheme(
+                      context,
+                      borderColor: widget.checkboxBorderColor,
+                      borderWidth: widget.checkboxBorderWidth,
+                    )
+                  : TableView2.checkboxTheme(
+                      context,
+                      borderColor: widget.checkboxBorderColor,
+                      borderWidth: widget.checkboxBorderWidth,
+                    ).copyWith(
+                      fillColor: WidgetStateProperty.resolveWith<Color>((
+                        states,
+                      ) {
+                        if (states.contains(WidgetState.selected)) {
+                          return Colors.grey;
+                        }
+                        return Colors.transparent;
+                      }),
+                      checkColor: const WidgetStatePropertyAll(Colors.white),
+                      side: WidgetStateBorderSide.resolveWith((states) {
+                        return BorderSide(
+                          color: widget.checkboxBorderColor,
+                          width: widget.checkboxBorderWidth,
+                        );
+                      }),
+                    ),
+              child: Checkbox(
+                value: row.enableCheckbox ? row.isChecked : true,
+                side: WidgetStateBorderSide.resolveWith((states) {
+                  if (states.contains(WidgetState.selected) &&
+                      row.enableCheckbox) {
+                    return BorderSide(
+                      color: Colors.blueAccent,
+                      width: widget.checkboxBorderWidth,
+                    );
+                  }
                   return BorderSide(
-                    color: Colors.blueAccent,
+                    color: widget.checkboxBorderColor,
                     width: widget.checkboxBorderWidth,
                   );
-                }
-                return BorderSide(
-                  color: widget.checkboxBorderColor,
-                  width: widget.checkboxBorderWidth,
-                );
-              }),
-              onChanged: row.enableCheckbox
-                  ? (value) {
-                      row.onSelectChanged?.call(value ?? false);
-                    }
-                  : null,
+                }),
+                onChanged: row.enableCheckbox
+                    ? (value) {
+                        row.onSelectChanged?.call(value ?? false);
+                      }
+                    : null,
+              ),
             ),
           ),
         ),

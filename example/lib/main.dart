@@ -68,6 +68,7 @@ class _TableView2DemoPageState extends State<TableView2DemoPage> {
   Color _headerCheckboxBorderColor = Colors.grey;
   Color _checkboxBorderColor = Colors.red;
   double _headerCheckboxBorderWidth = 1.5;
+  double _checkboxScale = 1.0;
 
   static const _headerColorOptions = <Color>[
     Color(0xFFE9E9E9),
@@ -948,6 +949,29 @@ class _TableView2DemoPageState extends State<TableView2DemoPage> {
                 }),
               ],
             ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                SizedBox(
+                  width: 130,
+                  child: Text(
+                    'Checkbox scale',
+                    style: Theme.of(context).textTheme.labelLarge,
+                  ),
+                ),
+                ...[0.8, 1.0, 1.2, 1.4].map((scale) {
+                  final selected = scale == _checkboxScale;
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      label: Text(scale.toStringAsFixed(1)),
+                      selected: selected,
+                      onSelected: (_) => setState(() => _checkboxScale = scale),
+                    ),
+                  );
+                }),
+              ],
+            ),
             const SizedBox(height: 16),
             Expanded(
               child: TableView2(
@@ -978,6 +1002,7 @@ class _TableView2DemoPageState extends State<TableView2DemoPage> {
                 headerCheckboxBorderColor: _headerCheckboxBorderColor,
                 headerCheckboxBorderWidth: _headerCheckboxBorderWidth,
                 checkboxBorderColor: _checkboxBorderColor,
+                checkboxScale: _checkboxScale,
                 onFilter: _onFilter,
                 hoveredIndexNotifier: _hoveredIndexNotifier,
                 emptyMessage: 'Không có nhân viên nào',
