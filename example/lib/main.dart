@@ -67,8 +67,17 @@ class _TableView2DemoPageState extends State<TableView2DemoPage> {
   Color _headerCheckboxColor = Colors.blueAccent;
   Color _headerCheckboxBorderColor = Colors.grey;
   Color _checkboxBorderColor = Colors.red;
+  Color _checkboxCheckColor = Colors.white;
   double _headerCheckboxBorderWidth = 1.5;
   double _checkboxScale = 1.0;
+
+  static const _checkboxCheckColorOptions = <Color>[
+    Colors.white,
+    Colors.black,
+    Color(0xFFFFEB3B),
+    Colors.orange,
+    Colors.redAccent,
+  ];
 
   static const _headerColorOptions = <Color>[
     Color(0xFFE9E9E9),
@@ -911,6 +920,14 @@ class _TableView2DemoPageState extends State<TableView2DemoPage> {
             ),
             const SizedBox(height: 8),
             _ColorPickerRow(
+              label: 'Màu dấu check',
+              selected: _checkboxCheckColor,
+              options: _checkboxCheckColorOptions,
+              onSelected: (color) =>
+                  setState(() => _checkboxCheckColor = color),
+            ),
+            const SizedBox(height: 8),
+            _ColorPickerRow(
               label: 'Màu viền checkbox',
               selected: _headerCheckboxBorderColor,
               options: _checkboxBorderOptions,
@@ -1002,6 +1019,7 @@ class _TableView2DemoPageState extends State<TableView2DemoPage> {
                 headerCheckboxBorderColor: _headerCheckboxBorderColor,
                 headerCheckboxBorderWidth: _headerCheckboxBorderWidth,
                 checkboxBorderColor: _checkboxBorderColor,
+                checkboxCheckColor: _checkboxCheckColor,
                 checkboxScale: _checkboxScale,
                 onFilter: _onFilter,
                 hoveredIndexNotifier: _hoveredIndexNotifier,

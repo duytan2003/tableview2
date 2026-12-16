@@ -48,6 +48,7 @@ class TableView2 extends StatefulWidget {
     this.headerCheckboxBorderWidth = 1.5,
     this.checkboxBorderColor = Colors.grey,
     this.checkboxBorderWidth = 1.0,
+    this.checkboxCheckColor = Colors.white,
     this.checkboxScale = 1.0,
   });
   final Widget? empty;
@@ -101,6 +102,9 @@ class TableView2 extends StatefulWidget {
 
   /// Border width of data-row checkboxes.
   final double checkboxBorderWidth;
+
+  /// Color of the checkmark / dash when a checkbox is checked.
+  final Color checkboxCheckColor;
 
   /// Scale factor for header and data-row checkboxes (1.0 = default size).
   final double checkboxScale;
@@ -254,6 +258,7 @@ class _TableView2State extends State<TableView2> {
             widget.headerCheckboxBorderWidth ||
         oldWidget.checkboxBorderColor != widget.checkboxBorderColor ||
         oldWidget.checkboxBorderWidth != widget.checkboxBorderWidth ||
+        oldWidget.checkboxCheckColor != widget.checkboxCheckColor ||
         oldWidget.checkboxScale != widget.checkboxScale) {
       _headerMergeCache.clear();
       _checkboxHeaderCell = null;
@@ -691,6 +696,7 @@ class _TableView2State extends State<TableView2> {
             child: Checkbox(
               value: allSelected,
               tristate: true,
+              checkColor: widget.checkboxCheckColor,
               side: WidgetStateBorderSide.resolveWith((states) {
                 if (states.contains(WidgetState.selected) &&
                     (allSelected ?? false)) {
@@ -754,7 +760,9 @@ class _TableView2State extends State<TableView2> {
                         }
                         return Colors.transparent;
                       }),
-                      checkColor: const WidgetStatePropertyAll(Colors.white),
+                      checkColor: WidgetStatePropertyAll(
+                        widget.checkboxCheckColor,
+                      ),
                       side: WidgetStateBorderSide.resolveWith((states) {
                         return BorderSide(
                           color: widget.checkboxBorderColor,
@@ -764,6 +772,7 @@ class _TableView2State extends State<TableView2> {
                     ),
               child: Checkbox(
                 value: row.enableCheckbox ? row.isChecked : true,
+                checkColor: widget.checkboxCheckColor,
                 side: WidgetStateBorderSide.resolveWith((states) {
                   if (states.contains(WidgetState.selected) &&
                       row.enableCheckbox) {
