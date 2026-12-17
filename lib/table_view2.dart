@@ -332,10 +332,12 @@ class _TableView2State extends State<TableView2> {
 
   @override
   Widget build(BuildContext context) {
-    if (widget.rows.isEmpty) {
-      return _buildDefaultEmptyState();
-    }
-    return _buildTableView();
+    // Block ancestor SelectionArea so body cells are not selectable. Header
+    // cells re-enable copy via their own nested [SelectionArea].
+    final child = widget.rows.isEmpty
+        ? _buildDefaultEmptyState()
+        : _buildTableView();
+    return SelectionContainer.disabled(child: child);
   }
 
   Widget _buildDefaultEmptyState() {
