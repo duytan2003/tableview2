@@ -332,12 +332,21 @@ class _TableView2State extends State<TableView2> {
 
   @override
   Widget build(BuildContext context) {
-    // Block ancestor SelectionArea so body cells are not selectable. Header
-    // cells re-enable copy via their own nested [SelectionArea].
+    // Isolate from ancestor [SelectionArea]: a nested [SelectionArea] owns
+    // gestures over the table (so parent right-click / select-word cannot
+    // highlight page chrome), and [SelectionContainer.disabled] blocks body
+    // text from joining any registrar. Header cells keep their own nested
+    // [SelectionArea] for copy.
     final child = widget.rows.isEmpty
         ? _buildDefaultEmptyState()
         : _buildTableView();
-    return SelectionContainer.disabled(child: child);
+    return SelectionArea(
+      // App supplies its own context menus (e.g. row onSecondaryTapDown).
+      contextMenuBuilder: (context, selectableRegionState) {
+        return const SizedBox.shrink();
+      },
+      child: SelectionContainer.disabled(child: child),
+    );
   }
 
   Widget _buildDefaultEmptyState() {
