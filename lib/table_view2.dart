@@ -50,6 +50,8 @@ class TableView2 extends StatefulWidget {
     this.checkboxBorderWidth = 1.0,
     this.checkboxCheckColor = Colors.white,
     this.checkboxScale = 1.0,
+    this.rowHoverColor = const Color(0x0A000000),
+    this.rowSelectedColor = const Color(0x1A448AFF),
   });
   final Widget? empty;
   final String? emptyMessage;
@@ -109,6 +111,13 @@ class TableView2 extends StatefulWidget {
   /// Scale factor for header and data-row checkboxes (1.0 = default size).
   final double checkboxScale;
 
+  /// Background when the pointer hovers a data row.
+  final Color rowHoverColor;
+
+  /// Background when a data row is marked selected via [DataRowTableView.selected]
+  /// paint. Checkbox ticks do **not** paint this — only hover does by default.
+  final Color rowSelectedColor;
+
   @override
   State<TableView2> createState() => _TableView2State();
   static CheckboxThemeData checkboxTheme(
@@ -129,6 +138,11 @@ class TableView2 extends StatefulWidget {
       }
       return Colors.transparent; // No fill when unchecked
     }),
+    // No Material hover / focus / pressed halo around the box.
+    overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+    splashRadius: 0,
+    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    visualDensity: VisualDensity.compact,
   );
   static CheckboxThemeData headingCheckboxThemeTwoDimensional(
     BuildContext context,
@@ -151,6 +165,10 @@ class TableView2 extends StatefulWidget {
       }
       return Colors.transparent;
     }),
+    overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+    splashRadius: 0,
+    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    visualDensity: VisualDensity.compact,
   );
 
   static Color getSortIconColor(
@@ -175,8 +193,9 @@ class _TableView2State extends State<TableView2> {
   late final ValueNotifier<ScrollMetrics?> _horizontalMetricsNotifier;
   late final ValueNotifier<ScrollMetrics?> _verticalMetricsNotifier;
 
-  /// Session hover index only — no row highlight paint.
+  /// Session hover index (also drives [hoveredIndexNotifier] / row [onHover]).
   int _hoveredRow = -1;
+  final _RowHighlightController _rowHighlight = _RowHighlightController();
 
   /// Same [TableViewCell] instance for every vicinity in a merged header.
   final Map<String, TableViewCell> _headerMergeCache = {};
@@ -305,6 +324,7 @@ class _TableView2State extends State<TableView2> {
     _verticalScrollController.dispose();
     _horizontalMetricsNotifier.dispose();
     _verticalMetricsNotifier.dispose();
+    _rowHighlight.dispose();
     super.dispose();
   }
 
@@ -543,11 +563,15 @@ class _TableView2State extends State<TableView2> {
               child: row.cells[cellIndex],
             )
           : const SizedBox.shrink();
-      Widget content = Container(
-        alignment: isAlignCenter ? Alignment.center : Alignment.centerLeft,
-        child: _wrapDataCellWithRowResizeHandle(
-          dataRowIndex: dataRow,
-          child: dataChild,
+      Widget content = _wrapRowHighlight(
+        dataRowIndex: dataRow,
+        idleColor: Colors.white,
+        child: Container(
+          alignment: isAlignCenter ? Alignment.center : Alignment.centerLeft,
+          child: _wrapDataCellWithRowResizeHandle(
+            dataRowIndex: dataRow,
+            child: dataChild,
+          ),
         ),
       );
       final hasRowGestures =
@@ -676,6 +700,8 @@ class _TableView2State extends State<TableView2> {
       return _checkboxHeaderCell!;
     }
     _checkboxHeaderAllSelected = allSelected;
+    // Checked or indeterminate — only the checkbox fill changes, not the cell.
+    final hasSelection = allSelected != false;
     _checkboxHeaderCell = TableViewCell(
       rowMergeStart: 0,
       rowMergeSpan: widget.fixedRowCount,
@@ -688,7 +714,7 @@ class _TableView2State extends State<TableView2> {
           child: CheckboxTheme(
             data: TableView2.headingCheckboxThemeTwoDimensional(
               context,
-              allSelected ?? false,
+              hasSelection,
               checkboxColor: widget.headerCheckboxColor,
               borderColor: widget.headerCheckboxBorderColor,
               borderWidth: widget.headerCheckboxBorderWidth,
@@ -697,9 +723,14 @@ class _TableView2State extends State<TableView2> {
               value: allSelected,
               tristate: true,
               checkColor: widget.checkboxCheckColor,
+              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              visualDensity: VisualDensity.compact,
+              splashRadius: 0,
+              overlayColor: const WidgetStatePropertyAll(Colors.transparent),
               side: WidgetStateBorderSide.resolveWith((states) {
-                if (states.contains(WidgetState.selected) &&
-                    (allSelected ?? false)) {
+                if (hasSelection &&
+                    (states.contains(WidgetState.selected) ||
+                        allSelected == null)) {
                   return BorderSide.none;
                 }
                 return BorderSide(
@@ -708,10 +739,8 @@ class _TableView2State extends State<TableView2> {
                 );
               }),
               fillColor: WidgetStateProperty.resolveWith((states) {
-                if (states.contains(WidgetState.selected)) {
-                  return (allSelected ?? false)
-                      ? widget.headerCheckboxColor
-                      : Colors.transparent;
+                if (hasSelection) {
+                  return widget.headerCheckboxColor;
                 }
                 return Colors.transparent;
               }),
@@ -734,63 +763,72 @@ class _TableView2State extends State<TableView2> {
     return TableViewCell(
       child: _wrapDataCellWithRowResizeHandle(
         dataRowIndex: dataRowIndex,
-        child: Container(
-          color: Colors.white,
-          alignment: Alignment.center,
-          padding: const EdgeInsets.all(8),
-          child: Transform.scale(
-            scale: widget.checkboxScale,
-            child: CheckboxTheme(
-              data: row.enableCheckbox
-                  ? TableView2.checkboxTheme(
-                      context,
-                      borderColor: widget.checkboxBorderColor,
-                      borderWidth: widget.checkboxBorderWidth,
-                    )
-                  : TableView2.checkboxTheme(
-                      context,
-                      borderColor: widget.checkboxBorderColor,
-                      borderWidth: widget.checkboxBorderWidth,
-                    ).copyWith(
-                      fillColor: WidgetStateProperty.resolveWith<Color>((
-                        states,
-                      ) {
-                        if (states.contains(WidgetState.selected)) {
-                          return Colors.grey;
-                        }
-                        return Colors.transparent;
-                      }),
-                      checkColor: WidgetStatePropertyAll(
-                        widget.checkboxCheckColor,
+        child: _wrapRowHighlight(
+          dataRowIndex: dataRowIndex,
+          idleColor: Colors.white,
+          child: Container(
+            alignment: Alignment.center,
+            padding: const EdgeInsets.all(8),
+            child: Transform.scale(
+              scale: widget.checkboxScale,
+              child: CheckboxTheme(
+                data: row.enableCheckbox
+                    ? TableView2.checkboxTheme(
+                        context,
+                        borderColor: widget.checkboxBorderColor,
+                        borderWidth: widget.checkboxBorderWidth,
+                      )
+                    : TableView2.checkboxTheme(
+                        context,
+                        borderColor: widget.checkboxBorderColor,
+                        borderWidth: widget.checkboxBorderWidth,
+                      ).copyWith(
+                        fillColor: WidgetStateProperty.resolveWith<Color>((
+                          states,
+                        ) {
+                          if (states.contains(WidgetState.selected)) {
+                            return Colors.grey;
+                          }
+                          return Colors.transparent;
+                        }),
+                        checkColor: WidgetStatePropertyAll(
+                          widget.checkboxCheckColor,
+                        ),
+                        side: WidgetStateBorderSide.resolveWith((states) {
+                          return BorderSide(
+                            color: widget.checkboxBorderColor,
+                            width: widget.checkboxBorderWidth,
+                          );
+                        }),
                       ),
-                      side: WidgetStateBorderSide.resolveWith((states) {
-                        return BorderSide(
-                          color: widget.checkboxBorderColor,
-                          width: widget.checkboxBorderWidth,
-                        );
-                      }),
-                    ),
-              child: Checkbox(
-                value: row.enableCheckbox ? row.isChecked : true,
-                checkColor: widget.checkboxCheckColor,
-                side: WidgetStateBorderSide.resolveWith((states) {
-                  if (states.contains(WidgetState.selected) &&
-                      row.enableCheckbox) {
+                child: Checkbox(
+                  value: row.enableCheckbox ? row.isChecked : true,
+                  checkColor: widget.checkboxCheckColor,
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  visualDensity: VisualDensity.compact,
+                  splashRadius: 0,
+                  overlayColor: const WidgetStatePropertyAll(
+                    Colors.transparent,
+                  ),
+                  side: WidgetStateBorderSide.resolveWith((states) {
+                    if (states.contains(WidgetState.selected) &&
+                        row.enableCheckbox) {
+                      return BorderSide(
+                        color: Colors.blueAccent,
+                        width: widget.checkboxBorderWidth,
+                      );
+                    }
                     return BorderSide(
-                      color: Colors.blueAccent,
+                      color: widget.checkboxBorderColor,
                       width: widget.checkboxBorderWidth,
                     );
-                  }
-                  return BorderSide(
-                    color: widget.checkboxBorderColor,
-                    width: widget.checkboxBorderWidth,
-                  );
-                }),
-                onChanged: row.enableCheckbox
-                    ? (value) {
-                        row.onSelectChanged?.call(value ?? false);
-                      }
-                    : null,
+                  }),
+                  onChanged: row.enableCheckbox
+                      ? (value) {
+                          row.onSelectChanged?.call(value ?? false);
+                        }
+                      : null,
+                ),
               ),
             ),
           ),
@@ -813,6 +851,7 @@ class _TableView2State extends State<TableView2> {
     final previous = _hoveredRow;
     if (previous == clamped) return;
     _hoveredRow = clamped;
+    _rowHighlight.setHovered(clamped);
     widget.hoveredIndexNotifier?.value = clamped;
     if (previous >= 0 && previous < widget.rows.length) {
       widget.rows[previous].onHover?.call(false);
@@ -820,6 +859,22 @@ class _TableView2State extends State<TableView2> {
     if (clamped >= 0) {
       widget.rows[clamped].onHover?.call(true);
     }
+  }
+
+  Widget _wrapRowHighlight({
+    required int dataRowIndex,
+    required Color idleColor,
+    required Widget child,
+  }) {
+    return _RowHighlightBackground(
+      controller: _rowHighlight,
+      rowIndex: dataRowIndex,
+      idleColor: idleColor,
+      hoverColor: widget.rowHoverColor,
+      selectedColor: widget.rowSelectedColor,
+      onEnter: () => _setHoveredRow(dataRowIndex),
+      child: child,
+    );
   }
 
   void _recomputeHoveredRowFromPointer() {
@@ -1319,5 +1374,106 @@ class _TableView2State extends State<TableView2> {
     if (adjusted < 0 || adjusted >= _columnList.length) return null;
     final config = _columnList[adjusted];
     return config.isFilter ? config : null;
+  }
+}
+
+/// Notifies only the rows whose hover/selected highlight actually changed.
+class _RowHighlightController {
+  int hovered = -1;
+  final Set<int> _selected = {};
+  final Map<int, ValueNotifier<int>> _tokens = {};
+
+  ValueNotifier<int> tokenFor(int rowIndex) {
+    return _tokens.putIfAbsent(rowIndex, () => ValueNotifier<int>(0));
+  }
+
+  bool isHovered(int rowIndex) => rowIndex == hovered;
+
+  bool isSelected(int rowIndex) => _selected.contains(rowIndex);
+
+  void setHovered(int index) {
+    if (hovered == index) return;
+    final previous = hovered;
+    hovered = index;
+    _bump(previous);
+    _bump(index);
+  }
+
+  void syncSelected(Set<int> selected) {
+    if (_selected.length == selected.length &&
+        _selected.containsAll(selected)) {
+      return;
+    }
+    final toNotify = <int>{};
+    for (final index in _selected) {
+      if (!selected.contains(index)) toNotify.add(index);
+    }
+    for (final index in selected) {
+      if (!_selected.contains(index)) toNotify.add(index);
+    }
+    _selected
+      ..clear()
+      ..addAll(selected);
+    for (final index in toNotify) {
+      _bump(index);
+    }
+  }
+
+  void _bump(int index) {
+    if (index < 0) return;
+    final token = _tokens[index];
+    if (token != null) token.value++;
+  }
+
+  void dispose() {
+    for (final token in _tokens.values) {
+      token.dispose();
+    }
+    _tokens.clear();
+  }
+}
+
+class _RowHighlightBackground extends StatelessWidget {
+  const _RowHighlightBackground({
+    required this.controller,
+    required this.rowIndex,
+    required this.idleColor,
+    required this.hoverColor,
+    required this.selectedColor,
+    required this.onEnter,
+    required this.child,
+  });
+
+  final _RowHighlightController controller;
+  final int rowIndex;
+  final Color idleColor;
+  final Color hoverColor;
+  final Color selectedColor;
+  final VoidCallback onEnter;
+  final Widget child;
+
+  Color _colorForRow() {
+    // Checkbox ticks intentionally do not paint selectedColor.
+    if (controller.isHovered(rowIndex)) return hoverColor;
+    if (controller.isSelected(rowIndex)) return selectedColor;
+    return idleColor;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      opaque: false,
+      onEnter: (_) => onEnter(),
+      child: ValueListenableBuilder<int>(
+        valueListenable: controller.tokenFor(rowIndex),
+        builder: (context, _, child) {
+          return ColoredBox(
+            color: _colorForRow(),
+            child: SizedBox.expand(child: child),
+          );
+        },
+        child: child,
+      ),
+    );
   }
 }
