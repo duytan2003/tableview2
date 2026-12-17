@@ -565,14 +565,16 @@ class _TableView2State extends State<TableView2> {
               child: row.cells[cellIndex],
             )
           : const SizedBox.shrink();
-      Widget content = _wrapRowHighlight(
-        dataRowIndex: dataRow,
-        idleColor: Colors.white,
-        child: Container(
-          alignment: isAlignCenter ? Alignment.center : Alignment.centerLeft,
-          child: _wrapDataCellWithRowResizeHandle(
-            dataRowIndex: dataRow,
-            child: dataChild,
+      Widget content = SelectionContainer.disabled(
+        child: _wrapRowHighlight(
+          dataRowIndex: dataRow,
+          idleColor: Colors.white,
+          child: Container(
+            alignment: isAlignCenter ? Alignment.center : Alignment.centerLeft,
+            child: _wrapDataCellWithRowResizeHandle(
+              dataRowIndex: dataRow,
+              child: dataChild,
+            ),
           ),
         ),
       );
@@ -763,73 +765,75 @@ class _TableView2State extends State<TableView2> {
     int dataRowIndex,
   ) {
     return TableViewCell(
-      child: _wrapDataCellWithRowResizeHandle(
-        dataRowIndex: dataRowIndex,
-        child: _wrapRowHighlight(
+      child: SelectionContainer.disabled(
+        child: _wrapDataCellWithRowResizeHandle(
           dataRowIndex: dataRowIndex,
-          idleColor: Colors.white,
-          child: Container(
-            alignment: Alignment.center,
-            padding: const EdgeInsets.all(8),
-            child: Transform.scale(
-              scale: widget.checkboxScale,
-              child: CheckboxTheme(
-                data: row.enableCheckbox
-                    ? TableView2.checkboxTheme(
-                        context,
-                        borderColor: widget.checkboxBorderColor,
-                        borderWidth: widget.checkboxBorderWidth,
-                      )
-                    : TableView2.checkboxTheme(
-                        context,
-                        borderColor: widget.checkboxBorderColor,
-                        borderWidth: widget.checkboxBorderWidth,
-                      ).copyWith(
-                        fillColor: WidgetStateProperty.resolveWith<Color>((
-                          states,
-                        ) {
-                          if (states.contains(WidgetState.selected)) {
-                            return Colors.grey;
-                          }
-                          return Colors.transparent;
-                        }),
-                        checkColor: WidgetStatePropertyAll(
-                          widget.checkboxCheckColor,
+          child: _wrapRowHighlight(
+            dataRowIndex: dataRowIndex,
+            idleColor: Colors.white,
+            child: Container(
+              alignment: Alignment.center,
+              padding: const EdgeInsets.all(8),
+              child: Transform.scale(
+                scale: widget.checkboxScale,
+                child: CheckboxTheme(
+                  data: row.enableCheckbox
+                      ? TableView2.checkboxTheme(
+                          context,
+                          borderColor: widget.checkboxBorderColor,
+                          borderWidth: widget.checkboxBorderWidth,
+                        )
+                      : TableView2.checkboxTheme(
+                          context,
+                          borderColor: widget.checkboxBorderColor,
+                          borderWidth: widget.checkboxBorderWidth,
+                        ).copyWith(
+                          fillColor: WidgetStateProperty.resolveWith<Color>((
+                            states,
+                          ) {
+                            if (states.contains(WidgetState.selected)) {
+                              return Colors.grey;
+                            }
+                            return Colors.transparent;
+                          }),
+                          checkColor: WidgetStatePropertyAll(
+                            widget.checkboxCheckColor,
+                          ),
+                          side: WidgetStateBorderSide.resolveWith((states) {
+                            return BorderSide(
+                              color: widget.checkboxBorderColor,
+                              width: widget.checkboxBorderWidth,
+                            );
+                          }),
                         ),
-                        side: WidgetStateBorderSide.resolveWith((states) {
-                          return BorderSide(
-                            color: widget.checkboxBorderColor,
-                            width: widget.checkboxBorderWidth,
-                          );
-                        }),
-                      ),
-                child: Checkbox(
-                  value: row.enableCheckbox ? row.isChecked : true,
-                  checkColor: widget.checkboxCheckColor,
-                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  visualDensity: VisualDensity.compact,
-                  splashRadius: 0,
-                  overlayColor: const WidgetStatePropertyAll(
-                    Colors.transparent,
-                  ),
-                  side: WidgetStateBorderSide.resolveWith((states) {
-                    if (states.contains(WidgetState.selected) &&
-                        row.enableCheckbox) {
+                  child: Checkbox(
+                    value: row.enableCheckbox ? row.isChecked : true,
+                    checkColor: widget.checkboxCheckColor,
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    visualDensity: VisualDensity.compact,
+                    splashRadius: 0,
+                    overlayColor: const WidgetStatePropertyAll(
+                      Colors.transparent,
+                    ),
+                    side: WidgetStateBorderSide.resolveWith((states) {
+                      if (states.contains(WidgetState.selected) &&
+                          row.enableCheckbox) {
+                        return BorderSide(
+                          color: Colors.blueAccent,
+                          width: widget.checkboxBorderWidth,
+                        );
+                      }
                       return BorderSide(
-                        color: Colors.blueAccent,
+                        color: widget.checkboxBorderColor,
                         width: widget.checkboxBorderWidth,
                       );
-                    }
-                    return BorderSide(
-                      color: widget.checkboxBorderColor,
-                      width: widget.checkboxBorderWidth,
-                    );
-                  }),
-                  onChanged: row.enableCheckbox
-                      ? (value) {
-                          row.onSelectChanged?.call(value ?? false);
-                        }
-                      : null,
+                    }),
+                    onChanged: row.enableCheckbox
+                        ? (value) {
+                            row.onSelectChanged?.call(value ?? false);
+                          }
+                        : null,
+                  ),
                 ),
               ),
             ),
@@ -995,69 +999,66 @@ class _TableView2State extends State<TableView2> {
     final resizeEdge = canResize ? widget.resizeHandleWidth / 2 : 0.0;
     final filterRight = resizeEdge;
     final textRightPad = isFilter ? filterHitWidth + filterRight : 4.0;
-    return SelectionContainer.disabled(
-      child: Stack(
-        fit: StackFit.expand,
-        clipBehavior: Clip.none,
-        children: [
-          ColoredBox(
-            color: columnConfig.headerColor ?? widget.tableHeaderColor,
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(4, 4, textRightPad, 4),
-              child: Align(
-                alignment: shouldCenter
-                    ? Alignment.center
-                    : Alignment.centerLeft,
-                child: SelectionArea(
-                  child:
-                      widget.widgetTextHeader?.call(context, columnConfig) ??
-                      Text(
-                        text,
-                        style:
-                            widget.headingTextStyle ??
-                            const TextStyle(color: Colors.white),
-                        maxLines: maxLines,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: shouldCenter
-                            ? TextAlign.center
-                            : TextAlign.left,
-                      ),
-                ),
+    // Header text stays selectable; data cells disable selection separately.
+    return Stack(
+      fit: StackFit.expand,
+      clipBehavior: Clip.none,
+      children: [
+        ColoredBox(
+          color: columnConfig.headerColor ?? widget.tableHeaderColor,
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(4, 4, textRightPad, 4),
+            child: Align(
+              alignment: shouldCenter ? Alignment.center : Alignment.centerLeft,
+              child: SelectionArea(
+                child:
+                    widget.widgetTextHeader?.call(context, columnConfig) ??
+                    Text(
+                      text,
+                      style:
+                          widget.headingTextStyle ??
+                          const TextStyle(color: Colors.white),
+                      maxLines: maxLines,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: shouldCenter
+                          ? TextAlign.center
+                          : TextAlign.left,
+                    ),
               ),
             ),
           ),
-          if (isFilter)
-            Positioned(
-              top: 0,
-              bottom: 0,
-              right: filterRight,
-              width: filterHitWidth,
-              child: _filterButton(
-                onTap: () => widget.onFilter?.call(columnConfig),
-                columnConfig: columnConfig,
+        ),
+        if (isFilter)
+          Positioned(
+            top: 0,
+            bottom: 0,
+            right: filterRight,
+            width: filterHitWidth,
+            child: _filterButton(
+              onTap: () => widget.onFilter?.call(columnConfig),
+              columnConfig: columnConfig,
+            ),
+          ),
+        if (canResize)
+          Positioned(
+            top: 0,
+            bottom: 0,
+            right: -(widget.resizeHandleWidth / 2),
+            width: widget.resizeHandleWidth,
+            child: MouseRegion(
+              cursor: SystemMouseCursors.resizeColumn,
+              child: GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onHorizontalDragStart: (_) =>
+                    _onColumnResizeStart(columnConfig),
+                onHorizontalDragUpdate: (details) =>
+                    _onColumnResizeUpdate(columnConfig, details),
+                onHorizontalDragEnd: (_) => _onColumnResizeEnd(),
+                child: const ColoredBox(color: Colors.transparent),
               ),
             ),
-          if (canResize)
-            Positioned(
-              top: 0,
-              bottom: 0,
-              right: -(widget.resizeHandleWidth / 2),
-              width: widget.resizeHandleWidth,
-              child: MouseRegion(
-                cursor: SystemMouseCursors.resizeColumn,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.translucent,
-                  onHorizontalDragStart: (_) =>
-                      _onColumnResizeStart(columnConfig),
-                  onHorizontalDragUpdate: (details) =>
-                      _onColumnResizeUpdate(columnConfig, details),
-                  onHorizontalDragEnd: (_) => _onColumnResizeEnd(),
-                  child: const ColoredBox(color: Colors.transparent),
-                ),
-              ),
-            ),
-        ],
-      ),
+          ),
+      ],
     );
   }
 
