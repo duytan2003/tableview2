@@ -804,7 +804,8 @@ class _TableView2DemoPageState extends State<TableView2DemoPage> {
       return DataRowTableView(
         index: index,
         isChecked: isChecked,
-        selected: isChecked,
+        // selected drives rowSelectedColor; keep separate from checkbox tick.
+        selected: false,
         onSelectChanged: (value) => _onRowSelectChanged(employee.id, value),
         onTap: () {
           ScaffoldMessenger.of(

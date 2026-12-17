@@ -114,8 +114,8 @@ class TableView2 extends StatefulWidget {
   /// Background when the pointer hovers a data row.
   final Color rowHoverColor;
 
-  /// Background when a data row is marked selected via [DataRowTableView.selected]
-  /// paint. Checkbox ticks do **not** paint this — only hover does by default.
+  /// Background when [DataRowTableView.selected] is true.
+  /// Checkbox [DataRowTableView.isChecked] alone does not paint this.
   final Color rowSelectedColor;
 
   @override
@@ -252,12 +252,14 @@ class _TableView2State extends State<TableView2> {
     _horizontalMetricsNotifier = ValueNotifier<ScrollMetrics?>(null);
     _verticalMetricsNotifier = ValueNotifier<ScrollMetrics?>(null);
     _verticalScrollController.addListener(_recomputeHoveredRowFromPointer);
+    _syncSelectedFromRows();
     WidgetsBinding.instance.addPostFrameCallback((_) => _syncInitialMetrics());
   }
 
   @override
   void didUpdateWidget(covariant TableView2 oldWidget) {
     super.didUpdateWidget(oldWidget);
+    _syncSelectedFromRows();
     if (oldWidget.listViewConfig != widget.listViewConfig) {
       // Parent committed new widths — drop local drag overrides.
       if (_resizingColumnKey == null) {
@@ -861,6 +863,16 @@ class _TableView2State extends State<TableView2> {
     }
   }
 
+  void _syncSelectedFromRows() {
+    final selected = <int>{};
+    for (var i = 0; i < widget.rows.length; i++) {
+      if (widget.rows[i].selected) {
+        selected.add(i);
+      }
+    }
+    _rowHighlight.syncSelected(selected);
+  }
+
   Widget _wrapRowHighlight({
     required int dataRowIndex,
     required Color idleColor,
@@ -1453,9 +1465,8 @@ class _RowHighlightBackground extends StatelessWidget {
   final Widget child;
 
   Color _colorForRow() {
-    // Checkbox ticks intentionally do not paint selectedColor.
-    if (controller.isHovered(rowIndex)) return hoverColor;
     if (controller.isSelected(rowIndex)) return selectedColor;
+    if (controller.isHovered(rowIndex)) return hoverColor;
     return idleColor;
   }
 
